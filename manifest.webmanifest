@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "MONJAR 20 kV - Monitoring Pemeliharaan Jaringan",
+  "short_name": "MONJAR 20kV",
+  "description": "Monitoring Pemeliharaan Jaringan 20 kV UP3 Surabaya Utara",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f0f5fa",
+  "theme_color": "#084b8a",
+  "lang": "id",
+  "categories": ["productivity", "business", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
