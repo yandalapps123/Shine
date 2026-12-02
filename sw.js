@@ -1,7 +1,7 @@
-// Service worker MONJAR 20 kV: menyimpan "cangkang" aplikasi (ikon, layar pembuka)
+// Service worker SHINE: menyimpan "cangkang" aplikasi (ikon, layar pembuka)
 // agar aplikasi bisa dipasang & terbuka cepat. Data tetap selalu diambil langsung
 // dari Google Apps Script (tidak di-cache di sini).
-const CACHE = 'monjar-shell-v1';
+const CACHE = 'shine-shell-v2';
 const SHELL = [
   './',
   './index.html',
