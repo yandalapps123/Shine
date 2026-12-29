@@ -4,7 +4,7 @@
 
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -193,12 +193,12 @@ class _ShineHomeState extends State<ShineHome> {
         return x == null ? <String>[] : [Uri.file(x.path).toString()];
       }
 
-      final res = await FilePicker.platform.pickFiles(allowMultiple: multiple);
-      if (res == null) return <String>[];
-      return res.files
-          .where((f) => f.path != null)
-          .map((f) => Uri.file(f.path!).toString())
-          .toList();
+      if (multiple) {
+        final fs = await openFiles();
+        return fs.map((f) => Uri.file(f.path).toString()).toList();
+      }
+      final f = await openFile();
+      return f == null ? <String>[] : [Uri.file(f.path).toString()];
     } catch (e) {
       _snack('Gagal memilih file');
       return <String>[];
