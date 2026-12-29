@@ -1,60 +1,35 @@
-"""Melengkapi folder android/ hasil `flutter create` untuk SHINE.
-Dijalankan otomatis oleh GitHub Actions, tidak perlu dijalankan manual."""
-import pathlib
-import re
+name: shine
+description: SHINE - Services Hub for Integrated Network Excellence (UP3 Surabaya Utara)
+publish_to: 'none'
+version: 1.0.0+1
 
-root = pathlib.Path(__file__).resolve().parent.parent
-manifest = root / 'android' / 'app' / 'src' / 'main' / 'AndroidManifest.xml'
-xml = manifest.read_text(encoding='utf-8')
+environment:
+  sdk: '>=3.5.0 <4.0.0'
 
-perms = [
-    'android.permission.INTERNET',
-    'android.permission.ACCESS_NETWORK_STATE',
-    'android.permission.CAMERA',
-    'android.permission.ACCESS_FINE_LOCATION',
-    'android.permission.ACCESS_COARSE_LOCATION',
-]
-add = ''.join(
-    f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in xml
-)
-if add:
-    xml = re.sub(r'(<application)', add + r'\1', xml, count=1)
+dependencies:
+  flutter:
+    sdk: flutter
+  webview_flutter: ^4.10.0
+  webview_flutter_android: '>=4.0.0 <6.0.0'
+  url_launcher: ^6.3.0
+  image_picker: ^1.1.2
+  file_selector: ^1.0.3
+  permission_handler: '>=11.3.0 <13.0.0'
 
-# nama aplikasi di layar HP
-xml = re.sub(r'android:label="[^"]*"', 'android:label="SHINE"', xml, count=1)
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_launcher_icons: ^0.14.1
 
-# izinkan membuka WhatsApp / telepon / browser dari aplikasi (Android 11+)
-queries = '''        <intent>
-            <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="https"/>
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="whatsapp"/>
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.DIAL"/>
-            <data android:scheme="tel"/>
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.SENDTO"/>
-            <data android:scheme="mailto"/>
-        </intent>
-'''
-if '<queries>' in xml:
-    xml = xml.replace('<queries>', '<queries>\n' + queries, 1)
-else:
-    xml = xml.replace('</manifest>', '    <queries>\n' + queries + '    </queries>\n</manifest>', 1)
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
 
-manifest.write_text(xml, encoding='utf-8')
-print('AndroidManifest.xml OK')
-
-# warna latar splash bawaan Android -> navy (sebelum Flutter tampil)
-for name in ('drawable/launch_background.xml', 'drawable-v21/launch_background.xml'):
-    f = root / 'android' / 'app' / 'src' / 'main' / 'res' / name
-    if f.exists():
-        t = f.read_text(encoding='utf-8')
-        t = re.sub(r'<item android:drawable="[^"]*"\s*/>',
-                   '<item><color android:color="#072C6B"/></item>', t, count=1)
-        f.write_text(t, encoding='utf-8')
-print('launch_background OK')
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon.png
+  adaptive_icon_background: '#FFFFFF'
+  adaptive_icon_foreground: assets/icon_fg.png
+  min_sdk_android: 21
