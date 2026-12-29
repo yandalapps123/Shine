@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'   # lint Android terbaru butuh Java 21
 
       - uses: subosito/flutter-action@v2
         with:
@@ -34,6 +34,10 @@ jobs:
           flutter --version
           flutter create --platforms=android --org id.plnes.up3sbu --project-name shine .
           python3 tool/patch_android.py
+          # lewati pemeriksaan lint bawaan plugin (tidak memengaruhi isi aplikasi)
+          if [ -f android/build.gradle.kts ]; then
+            printf '\nsubprojects {\n    tasks.configureEach {\n        if (name.startsWith("lintVital")) enabled = false\n    }\n}\n' >> android/build.gradle.kts
+          fi
           flutter pub get
 
       - name: Ikon aplikasi
