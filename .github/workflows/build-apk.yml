@@ -1,10 +1,10 @@
 name: Build SHINE APK
 
+# APK SHINE memakai mesin Chrome (Trusted Web Activity), sama seperti PWA.
 on:
   workflow_dispatch:        # tombol "Run workflow" di tab Actions
   push:
     paths:
-      - 'android_app/**'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -13,43 +13,74 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android_app
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'   # lint Android terbaru butuh Java 21
-
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+          java-version: '17'
 
       - name: Siapkan proyek Android
+        env:
+          RUN: ${{ github.run_number }}
         run: |
-          flutter --version
-          flutter create --platforms=android --org id.plnes.up3sbu --project-name shine .
-          python3 tool/patch_android.py
-          # lewati pemeriksaan lint bawaan plugin (tidak memengaruhi isi aplikasi)
-          if [ -f android/build.gradle.kts ]; then
-            printf '\nsubprojects {\n    tasks.configureEach {\n        if (name.startsWith("lintVital")) enabled = false\n    }\n}\n' >> android/build.gradle.kts
-          fi
-          flutter pub get
-
-      - name: Ikon aplikasi
-        continue-on-error: true
-        run: dart run flutter_launcher_icons
+          mkdir -p "$RUNNER_TEMP/twa" && cd "$RUNNER_TEMP/twa"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @bubblewrap/core@1.28.1
+          cat > buat.js <<'EOF'
+          const { TwaManifest, TwaGenerator, ConsoleLog } = require('@bubblewrap/core');
+          const fs = require('fs');
+          const run = Number(process.env.RUN || 1);
+          const web = process.env.WEB || 'https://yandalapps123.github.io/Shine/';
+          const m = new TwaManifest({
+            packageId: 'id.plnes.up3sbu.shine',
+            host: 'yandalapps123.github.io',
+            startUrl: '/Shine/index.html',
+            name: 'SHINE',
+            launcherName: 'SHINE',
+            display: 'standalone',
+            orientation: 'default',
+            themeColor: '#084b8a',
+            themeColorDark: '#084b8a',
+            navigationColor: '#ffffff',
+            navigationColorDark: '#000000',
+            navigationDividerColor: '#ffffff',
+            navigationDividerColorDark: '#000000',
+            backgroundColor: '#f0f5fa',
+            enableNotifications: false,
+            enableSiteSettingsShortcut: false,
+            iconUrl: web + 'icons/icon-512.png',
+            maskableIconUrl: web + 'icons/maskable-512.png',
+            fullScopeUrl: 'https://yandalapps123.github.io/Shine/',
+            splashScreenFadeOutDuration: 200,
+            fallbackType: 'customtabs',
+            minSdkVersion: 24,
+            appVersionCode: 100 + run,
+            appVersion: '2.0.' + run,
+            signingKey: { path: './x.jks', alias: 'shine' },
+            shortcuts: [],
+            generatorApp: 'bubblewrap-cli',
+          });
+          const err = m.validate();
+          if (err) throw new Error(err);
+          (async () => {
+            await new TwaGenerator().createTwaProject('proyek', m, new ConsoleLog('shine'));
+            for (const f of ['proyek/build.gradle', 'proyek/app/build.gradle']) {
+              fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/jcenter\(\)/g, 'mavenCentral()'));
+            }
+            console.log('Proyek Android siap');
+          })().catch((e) => { console.error(e); process.exit(1); });
+          EOF
+          node buat.js
 
       - name: Build APK
         run: |
           set -o pipefail
-          flutter build apk --release --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }} 2>&1 | tee build.log || {
-            # kirim potongan error ke Annotations supaya mudah dibaca
-            MSG=$(grep -E -i -A4 "error|what went wrong|exception|failure|could not|incompatible" build.log | grep -v -i "^--$" | tail -n 70 | cut -c1-220 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+          cd "$RUNNER_TEMP/twa/proyek" && chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease 2>&1 | tee build.log || {
+            # tampilkan potongan error di Annotations supaya mudah dibaca
+            MSG=$(grep -E -i -A6 "error|what went wrong|failure|could not" build.log | grep -v "^--$" | tail -n 60 | cut -c1-220 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
             echo "::error title=Build APK gagal::$MSG"
             exit 1
           }
@@ -62,33 +93,29 @@ jobs:
           KEY_PASS: ${{ secrets.SHINE_KEY_PASSWORD }}
         run: |
           mkdir -p dist
-          APK=build/app/outputs/flutter-apk/app-release.apk
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > shine.jks
-            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-            "$BT/apksigner" sign --ks shine.jks --ks-pass env:KS_PASS \
-              --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS \
-              --out dist/SHINE.apk "$APK"
-            "$BT/apksigner" verify --print-certs dist/SHINE.apk | head -3
-            rm -f shine.jks
-          else
-            echo "::warning::Secret kunci belum diisi - APK memakai kunci debug (update berikutnya harus uninstall dulu)."
-            cp "$APK" dist/SHINE.apk
-          fi
+          APK="$RUNNER_TEMP/twa/proyek/app/build/outputs/apk/release/app-release-unsigned.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/shine.jks"
+          "$BT/zipalign" -p -f 4 "$APK" "$RUNNER_TEMP/rapi.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/shine.jks" --ks-pass env:KS_PASS \
+            --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS \
+            --out dist/SHINE.apk "$RUNNER_TEMP/rapi.apk"
+          rm -f "$RUNNER_TEMP/shine.jks"
+          "$BT/apksigner" verify --print-certs dist/SHINE.apk | head -3
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: SHINE-apk
-          path: android_app/dist/SHINE.apk
+          path: dist/SHINE.apk
 
       - name: Terbitkan ke Releases (link download tetap)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: SHINE Android 1.0.${{ github.run_number }}
+          name: SHINE Android 2.0.${{ github.run_number }}
           body: |
-            APK SHINE untuk Android. Download: SHINE.apk di bawah.
+            APK SHINE untuk Android (mesin Chrome, secepat PWA). Download: SHINE.apk di bawah.
             Link tetap versi terbaru: https://github.com/${{ github.repository }}/releases/latest/download/SHINE.apk
-          files: android_app/dist/SHINE.apk
+          files: dist/SHINE.apk
           make_latest: true
