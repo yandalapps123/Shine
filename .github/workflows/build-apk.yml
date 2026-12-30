@@ -49,7 +49,7 @@ jobs:
             navigationDividerColorDark: '#000000',
             backgroundColor: '#f0f5fa',
             enableNotifications: false,
-            enableSiteSettingsShortcut: false,
+            enableSiteSettingsShortcut: true,
             iconUrl: web + 'icons/icon-512.png',
             maskableIconUrl: web + 'icons/maskable-512.png',
             fullScopeUrl: 'https://yandalapps123.github.io/Shine/',
