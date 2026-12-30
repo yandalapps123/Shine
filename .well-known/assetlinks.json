@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "id.plnes.up3sbu.shine",
+      "sha256_cert_fingerprints": ["0A:FC:B0:77:F7:AE:2D:2B:C0:ED:89:5C:95:6C:FB:47:CF:08:29:A0:AC:FF:96:05:33:CD:91:CF:A7:8A:39:79"]
+    }
+  }
+]
